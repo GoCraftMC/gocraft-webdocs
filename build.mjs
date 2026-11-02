@@ -38,7 +38,7 @@ function highlight(code, lang) {
 }
 
 function render(markdown) {
-  const lines = markdown.split("\n");
+  const lines = markdown.split(/\r?\n/);
   const html = [];
   const headings = [];
   let i = 0;
@@ -95,7 +95,9 @@ function render(markdown) {
       continue;
     }
 
-    const paragraph = [];
+    // The first line always belongs to the paragraph, whatever it starts with, so that a line that only
+    // looked like a table or list still moves the loop forward.
+    const paragraph = [lines[i++]];
     while (i < lines.length && lines[i].trim() !== "" && !lines[i].match(/^(#{1,4} |```|\||- |\d+\. )/)) paragraph.push(lines[i++]);
     html.push(`<p>${inline(paragraph.join(" "))}</p>`);
   }
