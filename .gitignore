@@ -1,3 +1,5 @@
-node_modules/
-site/
-gocraft-docs/
+_site/
+.jekyll-cache/
+.sass-cache/
+Gemfile.lock
+vendor/
