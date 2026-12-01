@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hooks - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html" aria-current="page">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="hooks">Hooks</h1>
+<p>A hook is a mixin written in Go: it runs your function at a chosen point in a game method. You declare it in <code>gomod.json</code>, because mixins must be known before the game's classes load:</p>
+<pre><code>"hooks": [
+  {
+    "id": "motd",
+    "target": "net.minecraft.server.MinecraftServer",
+    "method": "getMotd",
+    "desc": "()Ljava/lang/String;",
+    "at": "RETURN"
+  }
+]</code></pre>
+<p>and bind it in Go:</p>
+<pre><code><span class="k">func</span> init() {
+	gocraft.Hook(<span class="s">"motd"</span>, <span class="k">func</span>(h *gocraft.HookContext) {
+		h.SetReturn(h.ReturnValue().String() + <span class="s">" (powered by Go)"</span>)
+	})
+}</code></pre>
+<h2 id="fields">Fields</h2>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>The name you bind in Go.</td></tr><tr><td><code>target</code></td><td>The class to inject into.</td></tr><tr><td><code>method</code>, <code>desc</code></td><td>The method's name and JVM descriptor.</td></tr><tr><td><code>at</code></td><td><code>HEAD</code>, <code>RETURN</code> or <code>TAIL</code>. Defaults to <code>HEAD</code>.</td></tr><tr><td><code>static</code></td><td><code>true</code> if the method is static.</td></tr><tr><td><code>environment</code></td><td><code>*</code>, <code>client</code> or <code>server</code>. Use <code>client</code> for client classes.</td></tr></tbody></table></div>
+<p>A bad target stops the game at startup with Mixin's error, as with any required mixin.</p>
+<h2 id="hookcontext">HookContext</h2>
+<div class="table"><table><thead><tr><th>Method</th><th>Meaning</th></tr></thead><tbody><tr><td><code>Self()</code></td><td>The object the method ran on. Null for static methods.</td></tr><tr><td><code>Arg(i)</code>, <code>ArgCount()</code></td><td>The method's arguments. Primitives arrive boxed.</td></tr><tr><td><code>Cancel()</code></td><td>Leaves a void method early.</td></tr><tr><td><code>SetReturn(v)</code></td><td>Leaves the method, returning <code>v</code>. Primitives must be boxed.</td></tr><tr><td><code>ReturnValue()</code></td><td>The value about to be returned, at <code>RETURN</code>.</td></tr></tbody></table></div>
+<h2 id="cost">Cost</h2>
+<p>A hook boxes its arguments and crosses into Go on every call. That is fine on most methods, but be careful on ones that run thousands of times a tick. Prefer a Fabric event where one exists.</p>
+<p>For more precise injection than these three points, write the mixin in Java: a Fabric mod and a Go mod can depend on each other like any two mods.</p>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

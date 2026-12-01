@@ -1,41 +1,39 @@
 # GoCraft website
 
-The GoCraft website and docs, styled after the Minecraft UI. It's a plain Jekyll site that GitHub Pages
-builds by itself: there is no build script or workflow.
+The GoCraft website and docs, styled after the Minecraft UI. It's plain static HTML: what's in the
+repository is exactly what's published, with no build step.
 
 ## Publishing
 
 In the repository's **Settings → Pages**, set **Source** to **Deploy from a branch**, branch `main`,
-folder `/ (root)`. Every push to `main` then republishes the site.
+folder `/ (root)`. Every push to `main` then republishes the site. The empty `.nojekyll` file tells
+GitHub Pages to serve the files as they are.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `*.md` | The doc pages, plain Markdown with no front matter. Each page's title is its first heading. |
-| `_data/nav.yml` | The sidebar buttons, in order. |
-| `_layouts/default.html` | The page template: navbar, sidebar, footer. |
-| `_config.yml` | Site title, GitHub link, Markdown settings and plugins. |
-| `assets/css/style.css` | The Minecraft-style look. |
+| `index.html` | The home page. |
+| `*.html` | The other doc pages. |
+| `assets/css/style.css` | The Minecraft-style look, shared by every page. |
 | `assets/js/search.js` | Sidebar search. |
 | `assets/img/` | Logo, favicon and the pixel background. |
 | `assets/fonts/` | The Monocraft font. |
-| `404.html` | The not-found page. |
 
-The doc pages are copies of the ones in [gocraft-docs](https://github.com/GoCraftMC/gocraft-docs). Links
-between pages are written as `other-page.md`, and GitHub Pages turns them into page links. To add a page,
-add the Markdown file and list it in `_data/nav.yml`.
+Every page has the same navbar, sidebar and footer, with the page's content inside `<main>`.
+
+**To edit a page**, change what's inside its `<main>`.
+
+**To add a page**, copy an existing one and replace its `<title>` and `<main>`. Then add a button for it to
+the sidebar list in every page, and on the new page put `aria-current="page"` on its own button.
+
+Code blocks are colour-coded with `<span class="k">` for keywords, `<span class="s">` for strings and
+`<span class="c">` for comments.
 
 ## Previewing locally
 
-With Ruby installed:
-
-```sh
-bundle install
-bundle exec jekyll serve
-```
-
-Then open http://localhost:4000.
+Open `index.html` in a browser. Search works fully only when the site is served, for example with
+`python3 -m http.server`; from a plain file it matches page titles only.
 
 ## License
 

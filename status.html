@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Status - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html" aria-current="page">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="status">Status</h1>
+<p>GoCraft is at version 0.1, a <a href="https://github.com/GoCraftMC/gocraft/releases">pre-release</a>, and its API may still change.</p>
+<h2 id="tested">Tested</h2>
+<p><code>scripts/integration-test.sh</code> in the <code>gocraft</code> repo runs in a real Minecraft 26.3 server, using Fabric's headless test mode. CI runs its 32 checks on Linux, Windows and macOS. They cover entrypoints, strings, primitives, exceptions in both directions, proxies, generated subclasses, private member access, concurrent goroutines, the release of handles and callbacks, registries, block placement, commands, hooks from two mods, typed bindings and data pack loading.</p>
+<p>A Fabric <code>FakePlayer</code> drives the game's server-side interaction code, so <code>BlockBroken</code>, <code>UseItem</code>, <code>UseBlock</code> and the <code>OnUse</code> overrides fire through the same code a real player's actions reach.</p>
+<p>Also seen working on Linux x86-64:</p>
+<ul><li>The real client starts, the Go client entrypoint runs, and the mod's resources are in the resource reload with no errors. Nobody has yet looked at the item and block in a world.</li><li>Launching without any special JVM flags.</li><li>Clear startup errors for a missing dependency and a missing platform.</li><li>Downloading and checking a Go toolchain, cross-compiling with a downloaded Zig, incremental builds, the build cache, custom tasks and continuous builds.</li><li>Typed bindings for several thousand classes, which compile and pass <code>go vet</code>.</li><li>A new project built from the released <code>go.jar</code>, mod jar and SDK, which loads in a real server.</li></ul>
+<h2 id="not-yet-tested">Not yet tested</h2>
+<ul><li><strong>Cross-compiled libraries at runtime.</strong> CI compiles on each system with its own compiler. The Windows and macOS libraries go.jar builds from another system have been checked only to be valid files, so test one before shipping it. The macOS ones link against hand-written stubs of system libraries.</li><li><strong>Arm64 Linux and Windows</strong>, which CI does not run.</li><li><strong>The client on Windows and macOS.</strong> CI only runs the server.</li><li><strong>A real player joining a world</strong>, so <code>PlayerJoin</code> and <code>PlayerLeave</code> have never fired.</li><li><strong>Mod Menu.</strong> Go mods are in Loader's mod list, which is what it reads, but it has not been tried.</li><li><strong>A dedicated server outside test mode.</strong> That needs the Minecraft EULA accepted.</li><li><strong>Building with no C compiler installed.</strong> Zig is used for cross-compiling, but the fallback for your own platform has not run on a machine that actually lacks a compiler.</li></ul>
+<h2 id="not-done-yet">Not done yet</h2>
+<ul><li>Publishing to Modrinth and CurseForge, and to Maven. Releases are on GitHub only.</li><li>Plugins and scripting in go.jar, and multi-project builds.</li><li>Per-instance Go state on <code>jvm.Extend</code> classes, which block entities will want.</li><li>Friendly SDK packages for networking, rendering, screens, entities and data generation. All of these are already reachable through <code>jvm</code> and typed bindings.</li><li>More precise hook injection points than <code>HEAD</code>, <code>RETURN</code> and <code>TAIL</code>.</li></ul>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

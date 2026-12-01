@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Threads and safety - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html" aria-current="page">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="threads-and-safety">Threads and safety</h1>
+<p>Your mod runs as native code in the same process as the game. That gives you full speed and the whole Go ecosystem. It also means a few rules matter more than they do in Java.</p>
+<h2 id="game-state-belongs-to-its-thread">Game state belongs to its thread</h2>
+<p>Event handlers, commands and callbacks run on the thread that fired them, normally the server thread, and may touch the game freely. Goroutines may not: Minecraft is not thread-safe. Hand results back instead:</p>
+<pre><code>gocraft.Go(<span class="k">func</span>() {
+	result := expensiveWork()
+	server.Execute(<span class="k">func</span>() { <span class="c">// back on the server thread</span>
+		server.Broadcast(result)
+	})
+})</code></pre>
+<p>Calling Java from a goroutine is safe in itself, so thread-safe things like <code>java.lang.String</code> or your own concurrent code are fine. The rule is about game state.</p>
+<h2 id="do-not-block-the-game-thread">Do not block the game thread</h2>
+<p>Anything slow in a handler stalls the tick. Do network calls and heavy computation in a goroutine.</p>
+<h2 id="panics">Panics</h2>
+<p>A panic in a handler, on a thread the game called you on, is recovered. It becomes a Java <code>GoPanicException</code> carrying your Go stack trace, and the game treats it like any exception from a mod.</p>
+<p><strong>A panic in a goroutine you started with plain <code>go</code> ends the entire process, game included.</strong> Go gives libraries no way to stop this. Start goroutines with <code>gocraft.Go</code>, which logs the panic instead:</p>
+<pre><code>gocraft.Go(<span class="k">func</span>() { doWork() })</code></pre>
+<p>The same applies to libraries that start their own goroutines. Fatal runtime errors, such as concurrent map writes, cannot be recovered by anything and also end the process.</p>
+<h2 id="osexit">os.Exit</h2>
+<p><code>os.Exit</code>, <code>log.Fatal</code> and the like end the game. Use them as you would in a library, which is to say never.</p>
+<h2 id="go-mods-are-not-sandboxed">Go mods are not sandboxed</h2>
+<p>A Go mod has the same access to the player's computer as the game itself: it can read and change files, use the network and start programs. GoCraft does not restrict any of this, and cannot from inside the process, because native code can always make system calls directly. Java mods are no different.</p>
+<p>GoCraft tells players this in the log on every launch, and on the title screen when the set of installed Go mods changes. If your mod opens a port, uploads anything or touches files outside its own folders, say so on its page.</p>
+<h2 id="cgo-and-signals">Cgo and signals</h2>
+<p>Go and the JVM cooperate on signal handling, and many Go runtimes can share the process (see <a href="architecture.html">Architecture</a>). If you call C code that installs signal handlers, you can break this.</p>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

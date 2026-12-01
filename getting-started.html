@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html" aria-current="page">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="getting-started">Getting started</h1>
+<p>You need Java 25. go.jar can fetch the rest: set a version under <code>[go]</code> in <code>build.toml</code> and it downloads Go, and if you have no C compiler, which Go's native library mode requires, it downloads Zig and uses that.</p>
+<h2 id="create-a-project">Create a project</h2>
+<p>Download <code>go.jar</code> and <code>gocraft-0.1.0.jar</code> from the <a href="https://github.com/GoCraftMC/gocraft/releases">GoCraft releases</a>. Then run <code>go.jar</code> in an empty directory:</p>
+<pre><code>mkdir mymod &amp;&amp; cd mymod
+java -jar /path/to/go.jar init mymod</code></pre>
+<p>This creates the project, plus <code>gow</code> and <code>gow.bat</code>, which you use from now on. Copy <code>gocraft-0.1.0.jar</code> to <code>libs/gocraft.jar</code>, then fetch the SDK and build:</p>
+<pre><code>./gow tidy
+./gow build</code></pre>
+<p>The result is <code>build/libs/mymod-0.1.0.gomod</code>.</p>
+<h2 id="run-it">Run it</h2>
+<pre><code>./gow runClient              # the game, with your mod, in run/client
+./gow runServer --accept-eula   # a dedicated server in run/server</code></pre>
+<p>The server needs you to agree to the <a href="https://aka.ms/MinecraftEULA">Minecraft EULA</a>. <code>--accept-eula</code> records your agreement in <code>run/server/eula.txt</code>, so only pass it after reading it.</p>
+<p>Look for <code>Hello from Go!</code> in the log.</p>
+<h2 id="add-something">Add something</h2>
+<p>Edit <code>src/main/go/mod/mod.go</code>:</p>
+<pre><code><span class="k">package</span> mod
+
+<span class="k">import</span> (
+	<span class="s">"github.com/GoCraftMC/gocraft-sdk/gocraft"</span>
+	<span class="s">"github.com/GoCraftMC/gocraft-sdk/mc"</span>
+	<span class="s">"github.com/GoCraftMC/gocraft-sdk/registry"</span>
+)
+
+<span class="k">func</span> init() {
+	gocraft.OnInitialize(<span class="k">func</span>() {
+		registry.RegisterItem(<span class="s">"ruby"</span>, registry.Item{
+			OnUse: <span class="k">func</span>(ctx registry.UseItem) mc.InteractionResult {
+				ctx.Player.Send(<span class="s">"It glitters."</span>)
+				<span class="k">return</span> mc.Success()
+			},
+		})
+	})
+}</code></pre>
+<p>Give it a name in <code>src/main/resources/assets/mymod/lang/en_us.json</code>:</p>
+<pre><code>{ "item.mymod.ruby": "Ruby" }</code></pre>
+<p>Run <code>./gow runClient</code> again and type <code>/give @s mymod:ruby</code>. Assets work exactly as in any other mod; <a href="https://github.com/GoCraftMC/gocraft-example">gocraft-example</a> has a complete item and block, and <a href="https://github.com/GoCraftMC/gostats">gostats</a> is a small but complete mod with its own tests.</p>
+<h2 id="install-a-mod">Install a mod</h2>
+<p>Players put GoCraft and Fabric API in <code>mods/</code>, and <code>.gomod</code> files in <code>mods/gomods/</code>.</p>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

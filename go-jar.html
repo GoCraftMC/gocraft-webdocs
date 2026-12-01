@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go.jar - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html" aria-current="page">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="gojar">go.jar</h1>
+<p>go.jar is GoCraft's build tool, a single dependency-free jar. If you know Gradle, the model is the same: a graph of tasks, run in parallel, that skip work that is already done.</p>
+<pre><code>./gow build              # compile, package, verify
+./gow tasks              # list tasks
+./gow runC               # any unambiguous prefix works</code></pre>
+<h2 id="tasks">Tasks</h2>
+<div class="table"><table><thead><tr><th>Task</th><th>What it does</th></tr></thead><tbody><tr><td><code>build</code></td><td>Assembles and verifies the mod.</td></tr><tr><td><code>assemble</code>, <code>gomod</code></td><td>Builds the <code>.gomod</code> without verification.</td></tr><tr><td><code>compileGo</code></td><td>Compiles every target. <code>compileGo-&lt;target&gt;</code> does one.</td></tr><tr><td><code>check</code>, <code>vet</code>, <code>test</code></td><td><code>go vet</code> and <code>go test</code>.</td></tr><tr><td><code>fmt</code>, <code>tidy</code>, <code>dependencies</code></td><td><code>go fmt</code>, <code>go mod tidy</code>, <code>go list -m all</code>.</td></tr><tr><td><code>runClient</code>, <code>runServer</code></td><td>Starts the real game with your mod.</td></tr><tr><td><code>prepareClient</code></td><td>Downloads what <code>runClient</code> needs without starting it.</td></tr><tr><td><code>genBindings</code></td><td>Generates typed Go bindings from the game.</td></tr><tr><td><code>clean</code></td><td>Deletes <code>build/</code> and task state.</td></tr><tr><td><code>wrapper</code></td><td>Writes <code>go.jar</code>, <code>gow</code> and <code>gow.bat</code> into the project.</td></tr></tbody></table></div>
+<h2 id="flags">Flags</h2>
+<div class="table"><table><thead><tr><th>Flag</th><th>Effect</th></tr></thead><tbody><tr><td><code>-t</code></td><td>Rebuild whenever inputs change.</td></tr><tr><td><code>--rerun</code></td><td>Ignore up-to-date checks.</td></tr><tr><td><code>--no-cache</code></td><td>Skip the build cache.</td></tr><tr><td><code>--dry-run</code></td><td>Show what would run.</td></tr><tr><td><code>--continue</code></td><td>Keep going after a failure.</td></tr><tr><td><code>--workers=N</code></td><td>Limit parallel tasks.</td></tr><tr><td><code>--profile</code></td><td>Write a timing report to <code>build/reports/profile.html</code>.</td></tr><tr><td><code>--stacktrace</code></td><td>Show stack traces for failures.</td></tr><tr><td><code>--accept-eula</code></td><td>Agree to the Minecraft EULA for <code>runServer</code>.</td></tr></tbody></table></div>
+<h2 id="buildtoml">build.toml</h2>
+<pre><code>[project]
+id = "mymod"
+version = "1.0.0"
+
+[minecraft]
+version = "26.3"
+loader = "0.20.1"
+fabric_api = "0.165.0+26.3"
+gocraft_jar = "libs/gocraft.jar"
+
+[go]
+version = "system"        # or "1.26.1" to have it downloaded and verified
+targets = ["linux-amd64", "windows-amd64", "darwin-arm64"]
+build_flags = []
+
+[properties]              # extra ${tokens} for gomod.json
+homepage = "https://example.com"
+
+[bindings]
+include = ["net.minecraft.world.entity.animal.**"]
+
+[run]
+jvm_args = ["-Xmx4G"]
+extra_gomods = ["../otherlib/build/libs/otherlib-1.0.0.gomod"]</code></pre>
+<h2 id="incremental-builds-and-the-cache">Incremental builds and the cache</h2>
+<p>Every task hashes its inputs. If they and the task's outputs are unchanged, the task reports <code>UP-TO-DATE</code>. Compilation is also kept in a build cache in <code>~/.gocraft/build-cache</code>, shared by all your projects, so going back to a previous state reports <code>FROM-CACHE</code> instead of recompiling. Local <code>replace</code> directories in <code>go.mod</code> count as inputs.</p>
+<h2 id="toolchains">Toolchains</h2>
+<p><code>[go] version</code> picks the compiler. <code>"system"</code> uses the one on your <code>PATH</code>, and a version number is downloaded and checked against Go's published checksum.</p>
+<p>Each entry in <code>targets</code> becomes a native library in the <code>.gomod</code>, and anything other than your own platform is cross-compiled with a <a href="https://ziglang.org">Zig</a> that go.jar downloads, so one machine can build for all six supported targets. When building for macOS this way, the pure Go DNS resolver and user lookup are used because there is no macOS SDK to link against.</p>
+<h2 id="custom-tasks">Custom tasks</h2>
+<pre><code>[tasks.docs]
+description = "Generates the wiki"
+exec = "go run ./tools/wiki"
+inputs = ["src/main/go"]
+outputs = ["build/wiki"]
+depends_on = ["genMain"]
+finalizes = ["build"]     # build now runs this too</code></pre>
+<p>With <code>outputs</code> declared, a custom task is skipped when nothing changed, like the built-in ones.</p>
+<h2 id="compared-with-gradle">Compared with Gradle</h2>
+<div class="table"><table><thead><tr><th>Gradle</th><th>go.jar</th></tr></thead><tbody><tr><td>Task graph, parallel execution</td><td>Yes</td></tr><tr><td>Up-to-date checks</td><td>Yes</td></tr><tr><td>Build cache</td><td>Yes, local</td></tr><tr><td>Continuous build (<code>-t</code>)</td><td>Yes</td></tr><tr><td>Wrapper, abbreviated task names</td><td>Yes</td></tr><tr><td>Toolchain provisioning</td><td>Yes, Go and Zig</td></tr><tr><td>Custom tasks</td><td>Declarative, in <code>build.toml</code></td></tr><tr><td>Build profile report</td><td>Yes</td></tr><tr><td><code>init</code></td><td>Yes</td></tr><tr><td>Dependencies</td><td>Through Go modules</td></tr><tr><td>Scripting and plugins</td><td>Not yet</td></tr><tr><td>Multi-project builds</td><td>Not yet: use <code>extra_gomods</code></td></tr><tr><td>Daemon</td><td>Not needed so far: startup is fast</td></tr><tr><td>Remote build cache</td><td>Not yet</td></tr><tr><td>Publishing</td><td>Not yet</td></tr></tbody></table></div>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

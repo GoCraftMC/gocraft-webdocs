@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reaching Minecraft - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html" aria-current="page">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="reaching-minecraft">Reaching Minecraft</h1>
+<p>The SDK's friendly packages cover the common cases. For everything else there are two routes: typed bindings generated from the game, and the <code>jvm</code> package underneath.</p>
+<h2 id="typed-bindings">Typed bindings</h2>
+<p>List the classes you want in <code>build.toml</code>:</p>
+<pre><code>[bindings]
+include = [
+  "net.minecraft.world.item.Items",            # one class and its nested classes
+  "net.minecraft.world.entity.animal.*",       # one package
+  "net.minecraft.world.level.block.**",        # a package and its subpackages
+]</code></pre>
+<p><code>./gow genBindings</code> reads the actual game jar and writes <code>src/generated/go/mcgen/bindings.go</code>:</p>
+<pre><code><span class="k">import</span> <span class="s">"example.com/mymod/src/generated/go/mcgen"</span>
+
+diamonds := mcgen.ItemStack_New_ItemLike_Int(mcgen.Items_DIAMOND(), 5)
+count := diamonds.GetCount()</code></pre>
+<ul><li>Instance methods keep their names, capitalized: <code>getCount</code> becomes <code>GetCount</code>.</li><li>Static methods and fields are prefixed with the class: <code>Items_DIAMOND</code>.</li><li>Overloads after the first get their parameter types as a suffix.</li><li>Classes outside your list appear as <code>jvm.Object</code>.</li></ul>
+<p>The list exists because Java packages import each other in cycles that Go forbids, so everything goes in one Go package, and generating the whole game would make every build pay for thousands of unused types.</p>
+<h2 id="the-jvm-package">The jvm package</h2>
+<p>Anything in the game is reachable by name. Minecraft 26.1 and newer ship unobfuscated, so these are the same names you see in your IDE, and they include private members: there is no need for access wideners.</p>
+<pre><code><span class="k">var</span> (
+	getHealth = jvm.M(<span class="s">"net.minecraft.world.entity.LivingEntity"</span>, <span class="s">"getHealth"</span>, <span class="s">"()F"</span>)
+	maxPlayers = jvm.SF(<span class="s">"some.Class"</span>, <span class="s">"MAX_PLAYERS"</span>, <span class="s">"I"</span>)
+)
+
+health := getHealth.Call(player).Float()</code></pre>
+<p><code>M</code>, <code>SM</code>, <code>Ctor</code>, <code>F</code> and <code>SF</code> declare instance methods, static methods, constructors, instance fields and static fields. They resolve on first use, so a package variable can name a client-only class safely.</p>
+<p>Descriptors are JVM descriptors, such as <code>(ILjava/lang/String;)V</code>. <code>javap -s</code> prints them.</p>
+<h2 id="java-exceptions">Java exceptions</h2>
+<p>Every Java call can throw, so a thrown exception arrives as a panic with a <code>*jvm.Throwable</code>. Catch it where you can handle it:</p>
+<pre><code>err := jvm.Try(<span class="k">func</span>() {
+	parseInt.CallStatic(<span class="s">"not a number"</span>)
+})</code></pre>
+<p>If you do not catch it, it passes through your Go code and back into Java as the original exception.</p>
+<h2 id="implementing-java-interfaces">Implementing Java interfaces</h2>
+<pre><code>comparator := jvm.Func(<span class="s">"java.util.Comparator"</span>, <span class="s">"compare(Ljava/lang/Object;Ljava/lang/Object;)I"</span>,
+	<span class="k">func</span>(a *jvm.Args) <span class="k">any</span> { <span class="k">return</span> strings.Compare(a.String(0), a.String(1)) })
+
+task := jvm.Runnable(<span class="k">func</span>() { fmt.Println(<span class="s">"ran"</span>) })</code></pre>
+<p><code>jvm.Proxy</code> implements several methods at once. Default methods you do not list keep their behaviour.</p>
+<h2 id="overriding-java-classes">Overriding Java classes</h2>
+<p><code>jvm.Extend</code> defines a real Java subclass. In each callback, argument 0 is <code>this</code>:</p>
+<pre><code><span class="k">var</span> class *jvm.Class
+class = jvm.Extend(jvm.FindClass(<span class="s">"net.minecraft.world.item.Item"</span>), <span class="s">"my_item"</span>, jvm.Impl{
+	<span class="s">"getDefaultInstance()Lnet/minecraft/world/item/ItemStack;"</span>: <span class="k">func</span>(a *jvm.Args) <span class="k">any</span> {
+		stack := class.CallSuper(a.Object(0), <span class="s">"getDefaultInstance"</span>, <span class="s">"()Lnet/minecraft/world/item/ItemStack;"</span>)
+		<span class="c">// change the stack...</span>
+		<span class="k">return</span> stack
+	},
+})
+item := class.New(<span class="s">"(Lnet/minecraft/world/item/Item$Properties;)V"</span>, properties)</code></pre>
+<p>Constructors mirror the superclass. <code>CallSuper</code> is Java's <code>super.method()</code>.</p>
+<h2 id="listening-to-any-event">Listening to any event</h2>
+<p>Fabric events take an interface implementation, which is one <code>jvm.Func</code> away:</p>
+<pre><code><span class="k">const</span> class = <span class="s">"net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents"</span>
+event := jvm.FindClass(class).StaticField(<span class="s">"AFTER_SAVE"</span>, <span class="s">"Lnet/fabricmc/fabric/api/event/Event;"</span>).GetStatic()
+listener := jvm.Func(class+<span class="s">"$AfterSave"</span>, <span class="s">"onAfterSave(Lnet/minecraft/server/MinecraftServer;ZZZ)V"</span>,
+	<span class="k">func</span>(a *jvm.Args) <span class="k">any</span> { <span class="k">return</span> <span class="k">nil</span> })
+jvm.FindClass(<span class="s">"net.fabricmc.fabric.api.event.Event"</span>).Method(<span class="s">"register"</span>, <span class="s">"(Ljava/lang/Object;)V"</span>).Call(event, listener)</code></pre>
+<h2 id="object-lifetime">Object lifetime</h2>
+<p>A <code>jvm.Object</code> keeps its Java object alive until Go's garbage collector drops the wrapper, so you can store one anywhere. Arguments in a callback may be kept too, with <code>a.Object(i)</code>; the <code>Args</code> itself is valid only during the call.</p>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>
