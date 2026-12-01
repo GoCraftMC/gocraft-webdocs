@@ -1,30 +1,45 @@
 # GoCraft website
 
-The GoCraft website, built from the Markdown in [gocraft-docs](https://github.com/GoCraftMC/gocraft-docs)
-and styled after the Minecraft UI.
+The GoCraft website and docs, styled after the Minecraft UI. It's a plain Jekyll site that GitHub Pages
+builds by itself: there is no build script or workflow.
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages on every push to `main`,
-once a day, and whenever it receives a `docs-updated` repository dispatch. It can also be run by hand
-from the Actions tab. Pages must be set to deploy from **GitHub Actions** in the repository settings.
+In the repository's **Settings → Pages**, set **Source** to **Deploy from a branch**, branch `main`,
+folder `/ (root)`. Every push to `main` then republishes the site.
 
-## Building locally
+## Layout
 
-It needs Node 20 or newer and has no dependencies.
+| Path | What it is |
+| --- | --- |
+| `*.md` | The doc pages, plain Markdown with no front matter. Each page's title is its first heading. |
+| `_data/nav.yml` | The sidebar buttons, in order. |
+| `_layouts/default.html` | The page template: navbar, sidebar, footer. |
+| `_config.yml` | Site title, GitHub link, Markdown settings and plugins. |
+| `assets/css/style.css` | The Minecraft-style look. |
+| `assets/js/search.js` | Sidebar search. |
+| `assets/img/` | Logo, favicon and the pixel background. |
+| `assets/fonts/` | The Monocraft font. |
+| `404.html` | The not-found page. |
+
+The doc pages are copies of the ones in [gocraft-docs](https://github.com/GoCraftMC/gocraft-docs). Links
+between pages are written as `other-page.md`, and GitHub Pages turns them into page links. To add a page,
+add the Markdown file and list it in `_data/nav.yml`.
+
+## Previewing locally
+
+With Ruby installed:
 
 ```sh
-node build.mjs ../gocraft-docs/docs site
+bundle install
+bundle exec jekyll serve
 ```
 
-Then serve `site/`, or open `site/index.html` directly.
-
-The navbar title and links are set in `SITE` at the top of the page section of `build.mjs`, and the
-sidebar order in `ORDER`. Images and fonts in `assets/` are copied into the site as they are.
+Then open http://localhost:4000.
 
 ## License
 
 The code is licensed under BSD-3-Clause. The [Monocraft](https://github.com/IdreesInc/Monocraft) font in
-`assets/` is by Idrees Hassan under the SIL Open Font License 1.1 (`assets/Monocraft-OFL.txt`).
+`assets/fonts/` is by Idrees Hassan under the SIL Open Font License 1.1 (`assets/fonts/Monocraft-OFL.txt`).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

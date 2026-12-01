@@ -1,0 +1,12 @@
+# Sidebar order. Each entry is a page's file name; a page missing from here is still published but has no button.
+- index.md
+- getting-started.md
+- project-layout.md
+- gomod-json.md
+- go-jar.md
+- sdk.md
+- jvm.md
+- hooks.md
+- threads.md
+- architecture.md
+- status.md
