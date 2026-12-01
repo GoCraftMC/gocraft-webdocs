@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The SDK - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html" aria-current="page">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="the-sdk">The SDK</h1>
+<p><code>github.com/GoCraftMC/gocraft-sdk</code> is what your mod imports.</p>
+<div class="table"><table><thead><tr><th>Package</th><th>Purpose</th></tr></thead><tbody><tr><td><code>gocraft</code></td><td>Entrypoints, logging, config, hooks.</td></tr><tr><td><code>registry</code></td><td>New items and blocks.</td></tr><tr><td><code>event</code></td><td>Game events.</td></tr><tr><td><code>command</code></td><td>Commands.</td></tr><tr><td><code>mc</code></td><td>Common game types: players, worlds, positions, stacks.</td></tr><tr><td><code>jvm</code></td><td>Anything else in the game. See <a href="jvm.html">Reaching Minecraft</a>.</td></tr></tbody></table></div>
+<h2 id="entrypoints">Entrypoints</h2>
+<pre><code><span class="k">func</span> init() {
+	gocraft.OnPreLaunch(<span class="k">func</span>() { /* before the game's classes load */ })
+	gocraft.OnInitialize(<span class="k">func</span>() { /* both sides: register content here */ })
+	gocraft.OnInitializeClient(<span class="k">func</span>() { /* physical client only */ })
+	gocraft.OnInitializeServer(<span class="k">func</span>() { /* dedicated server only */ })
+}</code></pre>
+<p>Do not use the game from <code>init</code> itself, because the bridge is not ready until the mod has loaded. Calling it too early panics with a message saying so.</p>
+<h2 id="logging">Logging</h2>
+<p><code>gocraft.Log()</code> is a <code>*slog.Logger</code> that writes to the game log under your mod's name. The standard <code>log</code> and <code>slog</code> packages are redirected there too, so libraries you import log in the right place.</p>
+<pre><code>gocraft.Log().Info(<span class="s">"generated structure"</span>, <span class="s">"x"</span>, x, <span class="s">"z"</span>, z)</code></pre>
+<h2 id="config">Config</h2>
+<pre><code>cfg := Config{Greeting: <span class="s">"Hello"</span>} <span class="c">// defaults</span>
+err := gocraft.LoadConfig(&amp;cfg)  <span class="c">// reads config/&lt;modid&gt;.json, creating it if missing</span></code></pre>
+<h2 id="items-and-blocks">Items and blocks</h2>
+<pre><code>wand := registry.RegisterItem(<span class="s">"wand"</span>, registry.Item{
+	MaxStack: 1,
+	OnUse: <span class="k">func</span>(ctx registry.UseItem) mc.InteractionResult {
+		ctx.Player.Send(<span class="s">"Zap!"</span>)
+		<span class="k">return</span> mc.Success()
+	},
+})
+
+ore := registry.RegisterBlock(<span class="s">"ore"</span>, registry.Block{
+	Hardness: 3, Resistance: 3, Light: 7, RequiresTool: <span class="k">true</span>,
+	OnStep: <span class="k">func</span>(ctx registry.StepOn) { /* an entity walked on it */ },
+})
+
+registry.AddToTab(registry.TabTools, wand)
+registry.AddToTab(registry.TabBuildingBlocks, ore.Item)</code></pre>
+<p>A bare id uses your mod's namespace. Models, textures, names and recipes go in <code>src/main/resources</code>, as in any mod.</p>
+<h2 id="events">Events</h2>
+<pre><code>event.ServerTick(<span class="k">func</span>(s mc.Server) { /* 20 times a second */ })
+event.ServerStarted(<span class="k">func</span>(s mc.Server) {})
+event.ServerStopping(<span class="k">func</span>(s mc.Server) {})
+event.PlayerJoin(<span class="k">func</span>(p mc.Player, s mc.Server) { p.Send(<span class="s">"Welcome"</span>) })
+event.PlayerLeave(<span class="k">func</span>(p mc.Player, s mc.Server) {})
+event.BlockBroken(<span class="k">func</span>(l mc.Level, p mc.Player, pos mc.BlockPos, st mc.BlockState) {})
+event.UseBlock(<span class="k">func</span>(p mc.Player, l mc.Level, pos mc.BlockPos) mc.InteractionResult { <span class="k">return</span> mc.Pass() })
+event.UseItem(<span class="k">func</span>(p mc.Player, l mc.Level) mc.InteractionResult { <span class="k">return</span> mc.Pass() })
+event.ClientTick(<span class="k">func</span>(client jvm.Object) {}) <span class="c">// from OnInitializeClient only</span></code></pre>
+<p>For any other Fabric event, see <a href="jvm.html#listening-to-any-event">Listening to any event</a>.</p>
+<h2 id="commands">Commands</h2>
+<pre><code>command.Register(
+	command.Literal(<span class="s">"gopher"</span>).Then(
+		command.Literal(<span class="s">"say"</span>).Then(
+			command.Arg(<span class="s">"message"</span>, command.GreedyString()).Executes(<span class="k">func</span>(c *command.Context) int {
+				c.Server().Broadcast(c.String(<span class="s">"message"</span>))
+				<span class="k">return</span> 1
+			}),
+		),
+	),
+)</code></pre>
+<p>Arguments are <code>Word</code>, <code>QuotedString</code>, <code>GreedyString</code>, <code>Bool</code>, <code>Int</code>, <code>IntRange</code> and <code>Double</code>.</p>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

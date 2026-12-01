@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gomod.json - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html" aria-current="page">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="gomodjson">gomod.json</h1>
+<p>The manifest lives at <code>src/main/resources/gomod.json</code>. It deliberately mirrors <code>fabric.mod.json</code>: GoCraft converts it into one when the mod loads, so these fields mean exactly what they do there.</p>
+<pre><code>{
+  "id": "${id}",
+  "version": "${version}",
+  "name": "My Mod",
+  "description": "What it does.",
+  "authors": ["You"],
+  "contact": { "homepage": "https://example.com" },
+  "license": "BSD-3-Clause",
+  "icon": "assets/mymod/icon.png",
+  "environment": "*",
+  "depends": { "minecraft": "&gt;=26.3", "gocraft": "*" }
+}</code></pre>
+<h2 id="fields-passed-through-to-fabric">Fields passed through to Fabric</h2>
+<p><code>id</code>, <code>version</code>, <code>name</code>, <code>description</code>, <code>authors</code>, <code>contributors</code>, <code>contact</code>, <code>license</code>, <code>icon</code>, <code>environment</code>, <code>depends</code>, <code>recommends</code>, <code>suggests</code>, <code>conflicts</code>, <code>breaks</code>, <code>provides</code>, <code>accessWidener</code>, <code>classTweaker</code> and <code>custom</code>.</p>
+<p><code>depends</code> can name Fabric mods and other Go mods alike. Go mods initialize after the Go mods they depend on, and an unmet dependency stops the game with a message naming the mod.</p>
+<h2 id="fields-specific-to-gocraft">Fields specific to GoCraft</h2>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>entrypoints</code></td><td>Which packages to link: <code>{"main": ["pkg"], "client": ["pkg"]}</code>, relative to <code>src/main/go</code> and <code>src/client/go</code>. Omit it to link everything.</td></tr><tr><td><code>customEntrypoints</code></td><td>Extra Fabric entrypoint keys to expose, such as <code>"fabric-datagen"</code>. Handle them with <code>gocraft.Entrypoint</code>.</td></tr><tr><td><code>hooks</code></td><td>Injections into game code. See <a href="hooks.html">Hooks</a>.</td></tr><tr><td><code>abi</code></td><td>Added by go.jar. Do not write it yourself.</td></tr></tbody></table></div>
+<h2 id="tokens">Tokens</h2>
+<p><code>${name}</code> expands at build time. <code>id</code>, <code>version</code>, <code>minecraft_version</code> and <code>loader_version</code> are always available, and <code>[properties]</code> in <code>build.toml</code> adds your own. An unknown token fails the build.</p>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

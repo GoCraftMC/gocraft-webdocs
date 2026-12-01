@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html" aria-current="page">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="gocraft">GoCraft</h1>
+<p>GoCraft lets you write a complete Minecraft mod in Go. Your mod compiles to native code with the full Go runtime, so goroutines, channels and the whole standard library work, and it loads into the game like any other mod: it has entrypoints, appears in mod lists, ships assets and data packs, and can inject into game code.</p>
+<pre><code><span class="k">package</span> mod
+
+<span class="k">import</span> (
+	<span class="s">"github.com/GoCraftMC/gocraft-sdk/command"</span>
+	<span class="s">"github.com/GoCraftMC/gocraft-sdk/gocraft"</span>
+)
+
+<span class="k">func</span> init() {
+	gocraft.OnInitialize(<span class="k">func</span>() {
+		command.Register(command.Literal(<span class="s">"hello"</span>).Executes(<span class="k">func</span>(c *command.Context) int {
+			c.Reply(<span class="s">"Hello from Go, "</span> + c.SenderName() + <span class="s">"!"</span>)
+			<span class="k">return</span> 1
+		}))
+	})
+}</code></pre>
+<p>Requires Minecraft 26.3 or newer, Java 25, Fabric Loader 0.20 and Fabric API.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul><li><a href="getting-started.html">Getting started</a>: build and run your first mod.</li><li><a href="project-layout.html">Project layout</a>: what goes where.</li><li><a href="gomod-json.html">gomod.json</a>: the mod manifest.</li><li><a href="go-jar.html">go.jar</a>: the build tool.</li><li><a href="sdk.html">The SDK</a>: items, blocks, commands and events.</li><li><a href="jvm.html">Reaching Minecraft</a>: calling anything in the game, and overriding it.</li><li><a href="hooks.html">Hooks</a>: injecting into game code.</li><li><a href="threads.html">Threads and safety</a>: the rules that keep the game running.</li><li><a href="architecture.html">Architecture</a>: how it works.</li><li><a href="status.html">Status</a>: what is tested, and what is not done yet.</li></ul>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

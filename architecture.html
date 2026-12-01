@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html" aria-current="page">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="architecture">Architecture</h1>
+<h2 id="the-shape-of-it">The shape of it</h2>
+<pre><code> .gomod ──▶ GoLanguageAdapter ──▶ Fabric Loader's mod list
+                  │
+                  ▼
+             native library  ◀── Foreign Function &amp; Memory API ──▶ Minecraft
+             (Go runtime + your mod)</code></pre>
+<h2 id="why-native-code">Why native code</h2>
+<p>The options were compiling Go to WebAssembly, or compiling it to native code and calling it from Java.</p>
+<p>WebAssembly gives one portable, sandboxed file with no C compiler needed. But Go's WebAssembly target has no parallelism and no sockets, so goroutines stop being concurrent and <code>net/http</code> stops working. That is not "a full mod in Go". Native code keeps all of Go, at the cost of building per platform, which go.jar handles by cross-compiling.</p>
+<p>Each mod is built with <code>-buildmode=c-shared</code> and so carries its own Go runtime. Whether many runtimes could share a JVM was the main risk, so it was tested first: 24 runtimes in one JVM ran about 40 million upcalls from goroutines while another thread forced garbage collection, null pointer exceptions and stack overflows, without a crash. A round trip from Java to Go to Java to Go took about 147 ns on the test machine.</p>
+<h2 id="how-a-go-mod-becomes-a-real-mod">How a Go mod becomes a real mod</h2>
+<p>Fabric Loader instantiates language adapters in <code>finishModLoading()</code>, after its solver has run but before it reads entrypoints, access wideners or mixin configs. <code>GoLanguageAdapter</code>'s constructor uses that moment to:</p>
+<ol><li>Scan <code>mods/gomods</code> and check dependencies, the ABI and the platform.</li><li>Unpack each mod into <code>.gocraft/runtime</code>: its native library, and a generated jar holding its resources, a <code>fabric.mod.json</code> converted from <code>gomod.json</code>, and any hook mixins.</li><li>Add those jars to Loader's mod list. The loop that is instantiating the adapter holds an iterator on the current list, so the field is replaced with a new list rather than the old one changed.</li></ol>
+<p>From there nothing is special. Fabric reads the entrypoints and mixins itself, Fabric API builds resource packs from the mod's files, and mod lists see an ordinary mod.</p>
+<p>This depends on Loader internals. A Loader change that breaks it stops the game with a message saying GoCraft needs updating.</p>
+<h2 id="the-bridge">The bridge</h2>
+<p>Every call crosses through a table of function pointers given to each library at boot. Java's side is <code>bridge/Abi.java</code> and Go's is <code>jvm/bridge.h</code>, and they must match: <code>ABI_VERSION</code> guards this at load time.</p>
+<ul><li><strong>Go to Java.</strong> Objects are 64-bit handles into a table. Generations in the handle turn a stale reference into an exception rather than a wrong object. Methods are resolved once to an id and a <code>MethodHandle</code>.</li><li><strong>Java to Go.</strong> Go closures get callback ids. Java passes arguments as raw 64-bit slots on a per-thread native stack.</li><li><strong>Lifetime.</strong> Each Go wrapper has a <code>runtime.AddCleanup</code> that releases its handle when collected. References passed into a callback stay owned by Java unless Go takes them, so an unused argument costs no extra call.</li><li><strong>Errors.</strong> An exception escaping into native code would abort the JVM, so every upcall catches everything and returns a status. Java exceptions become Go panics, Go panics become Java exceptions, and an exception that passes through Go comes out as the original.</li><li><strong>Pointers.</strong> They cross as real C pointers, never integers, so cgo pins them. A nested callback can grow a goroutine's stack, which would invalidate a stack address Java still held.</li></ul>
+<h2 id="generated-classes">Generated classes</h2>
+<p><code>jvm.Extend</code> writes a subclass with ASM whose overrides forward to Go, with a <code>super$name</code> twin for each. Hooks are the same idea at load time: <code>@Inject</code> mixins generated into the mod's runtime jar.</p>
+<h2 id="repositories">Repositories</h2>
+<div class="table"><table><thead><tr><th>Repo</th><th>Contents</th></tr></thead><tbody><tr><td><code>gocraft</code></td><td>The Fabric mod, go.jar and the integration test.</td></tr><tr><td><code>gocraft-sdk</code></td><td>The Go SDK.</td></tr><tr><td><code>gocraft-example</code></td><td>A tour of the SDK, as a mod.</td></tr><tr><td><code>gostats</code></td><td>A small complete mod with unit tests and an in-game self-test.</td></tr><tr><td><code>gocraft-docs</code></td><td>This manual.</td></tr><tr><td><code>gocraft-webdocs</code></td><td>The site generator for this manual.</td></tr></tbody></table></div>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>

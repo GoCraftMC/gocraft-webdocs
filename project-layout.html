@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project layout - GoCraft</title>
+  <meta name="description" content="Write complete Minecraft mods in Go.">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="48" height="48">GoCraft</a>
+    <div class="links">
+      <a class="btn" href="index.html">Docs</a>
+      <a class="btn" href="https://github.com/GoCraftMC/gocraft">GitHub</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Documentation">
+      <input id="search" type="search" placeholder="Search..." aria-label="Search the docs">
+      <ul>
+        <li><a class="btn" href="index.html">GoCraft</a></li>
+        <li><a class="btn" href="getting-started.html">Getting started</a></li>
+        <li><a class="btn" href="project-layout.html" aria-current="page">Project layout</a></li>
+        <li><a class="btn" href="gomod-json.html">gomod.json</a></li>
+        <li><a class="btn" href="go-jar.html">go.jar</a></li>
+        <li><a class="btn" href="sdk.html">The SDK</a></li>
+        <li><a class="btn" href="jvm.html">Reaching Minecraft</a></li>
+        <li><a class="btn" href="hooks.html">Hooks</a></li>
+        <li><a class="btn" href="threads.html">Threads and safety</a></li>
+        <li><a class="btn" href="architecture.html">Architecture</a></li>
+        <li><a class="btn" href="status.html">Status</a></li>
+      </ul>
+    </nav>
+    <main>
+<h1 id="project-layout">Project layout</h1>
+<p>A Go mod is laid out like a Fabric mod, with <code>src/main</code> for shared code and <code>src/client</code> for code that only runs on the client:</p>
+<pre><code>mymod/
+├── build.toml                   build configuration
+├── go.mod, go.sum               Go dependencies
+├── go.jar, gow, gow.bat         the build tool and its launchers
+└── src/
+    ├── main/
+    │   ├── go/                  Go packages for both sides
+    │   └── resources/
+    │       ├── gomod.json       the manifest
+    │       ├── assets/mymod/    textures, models, language files
+    │       └── data/mymod/      recipes, loot tables, tags
+    ├── client/
+    │   ├── go/                  Go packages for the client
+    │   └── resources/
+    └── generated/go/            typed bindings, if you use them</code></pre>
+<h2 id="packages-not-package-main">Packages, not package main</h2>
+<p>You never write <code>package main</code>. go.jar generates it at build time and imports every package under <code>src/main/go</code> and <code>src/client/go</code>, and each one registers its entrypoints from <code>init</code>:</p>
+<pre><code><span class="k">func</span> init() {
+	gocraft.OnInitializeClient(setUpClient)
+}</code></pre>
+<p>To link only some packages, list them under <code>entrypoints</code> in <a href="gomod-json.html">gomod.json</a>.</p>
+<p>Packages named <code>internal</code> are not imported directly, because Go forbids it from outside their parent; the packages that use them link them anyway. Every linked package has to build on every target, so import platform-specific code from a package that builds everywhere.</p>
+<h2 id="the-client-split">The client split</h2>
+<p>Everything compiles into a single native library, so client packages are present on a dedicated server too. They are safe because they only touch client classes from code that runs on the client: <code>OnInitializeClient</code> handlers never run on a server, and Java members resolve on first use.</p>
+<h2 id="inside-a-gomod">Inside a .gomod</h2>
+<p>A <code>.gomod</code> is a zip file:</p>
+<pre><code>gomod.json
+assets/, data/
+natives/linux-amd64/mod.so
+natives/windows-amd64/mod.dll
+natives/darwin-arm64/mod.dylib</code></pre>
+    </main>
+  </div>
+  <footer>
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+    Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).
+  </footer>
+  <script src="assets/js/search.js"></script>
+</body>
+</html>
