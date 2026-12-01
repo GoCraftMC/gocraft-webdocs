@@ -1,6 +1,7 @@
 // Builds a static site from a directory of Markdown files. Usage: node build.mjs <docs-dir> <out-dir>
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from "node:fs";
-import { join, basename } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, cpSync } from "node:fs";
+import { join, basename, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const [docsDir = "../gocraft-docs/docs", outDir = "site"] = process.argv.slice(2);
 
@@ -105,52 +106,120 @@ function render(markdown) {
   return { html: html.join("\n"), headings };
 }
 
+const SITE = {
+  name: "GoCraft",
+  links: [
+    { label: "Docs", href: "index.html" },
+    { label: "GitHub", href: "https://github.com/GoCraftMC/gocraft" },
+  ],
+};
+
+// An original pixel-noise tile in the logo's dark blues, used as the page backdrop.
+function noiseTile() {
+  const colors = ["#0d1d2e", "#10233a", "#132a44", "#0a1826", "#16304c"];
+  let seed = 7;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  let rects = "";
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const r = rand();
+      const c = colors[r < 0.4 ? 0 : r < 0.7 ? 1 : r < 0.85 ? 2 : r < 0.95 ? 3 : 4];
+      rects += `<rect x='${x}' y='${y}' width='1' height='1' fill='${c}'/>`;
+    }
+  }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'>${rects}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 const CSS = `
-:root{--bg:#fff;--fg:#1c2733;--muted:#5b6b7a;--line:#e3e8ee;--accent:#00798f;--code:#f4f6f8;--k:#7a3e9d;--s:#2e7d4f;--c:#7c8a97}
-@media(prefers-color-scheme:dark){:root{--bg:#12181f;--fg:#dde4ea;--muted:#93a1ae;--line:#26313c;--accent:#4cc7dd;--code:#1b232c;--k:#c79bec;--s:#8ad0a2;--c:#74828f}}
-*{box-sizing:border-box}html{scroll-padding-top:1rem}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-columns:16rem minmax(0,1fr);min-height:100vh}
-nav{border-right:1px solid var(--line);padding:1.5rem 1rem;position:sticky;top:0;height:100vh;overflow-y:auto}
-nav .brand{font-weight:700;font-size:1.15rem;display:block;padding:0 .6rem .9rem;color:var(--fg);text-decoration:none}
-nav input{width:100%;padding:.45rem .6rem;margin-bottom:.8rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:.9rem}
-nav ul{list-style:none;margin:0;padding:0}
-nav a.page{display:block;padding:.3rem .6rem;border-radius:6px;color:var(--muted);text-decoration:none;font-size:.95rem}
-nav a.page:hover{color:var(--fg);background:var(--code)}
-nav a.page[aria-current]{color:var(--accent);font-weight:600;background:var(--code)}
-main{padding:2.5rem 3rem 5rem;max-width:50rem;width:100%}
-h1{font-size:2rem;line-height:1.2;margin:0 0 1rem}h2{font-size:1.35rem;margin:2.4rem 0 .7rem;padding-top:.4rem}h3{font-size:1.08rem;margin:1.8rem 0 .5rem}
-a{color:var(--accent)}p,ul,ol{margin:0 0 1rem}li{margin-bottom:.3rem}
-code{font:.88em ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:var(--code);padding:.12em .32em;border-radius:4px;overflow-wrap:anywhere}
-pre{background:var(--code);padding:.9rem 1rem;border-radius:8px;overflow-x:auto;line-height:1.5;margin:0 0 1.2rem}pre code{background:none;padding:0;overflow-wrap:normal}
-.k{color:var(--k)}.s{color:var(--s)}.c{color:var(--c);font-style:italic}
-.table{overflow-x:auto;margin:0 0 1.2rem}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{text-align:left;padding:.45rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
-@media(max-width:760px){body{display:block}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:1.5rem 1.2rem 3rem}}
+@font-face{font-family:Monocraft;src:url(assets/monocraft.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Monocraft;src:url(assets/monocraft-bold.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{--text:#e6e6e6;--muted:#a9b6c3;--aqua:#55ffff;--yellow:#ffff55;--link:#7fe3ff;--k:#ff77ff;--s:#55ff55;--c:#9a9a9a}
+*{box-sizing:border-box}
+html{scroll-padding-top:6rem;background:#0d1d2e ${noiseTile()};background-size:64px 64px}
+body{margin:0;color:var(--text);font:16px/1.75 Monocraft,ui-monospace,Menlo,Consolas,monospace;font-variant-ligatures:none;min-height:100vh;display:flex;flex-direction:column}
+.shadow,h1,h2,h3,h4,.btn,header .brand{text-shadow:2px 2px 0 #3f3f3f}
+
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:1rem;padding:.55rem 1.25rem;background:#262626;border-bottom:4px solid #000;box-shadow:inset 0 2px 0 #4f4f4f,inset 0 -2px 0 #141414}
+header .brand{display:flex;align-items:center;gap:.75rem;color:#fff;text-decoration:none;font-weight:700;font-size:1.5rem;margin-right:auto}
+header .brand img{width:48px;height:48px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.6))}
+header .links{display:flex;gap:.6rem}
+
+.btn{display:block;padding:.4rem .9rem;color:#fff;text-decoration:none;background:#6d6d6d;border:2px solid #000;box-shadow:inset 2px 2px 0 #a6a6a6,inset -2px -4px 0 #474747;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn:hover,.btn:focus-visible{border-color:#fff;color:#ffffa0;outline:none}
+.btn[aria-current]{background:#1d7ea3;box-shadow:inset 2px 2px 0 #55c8ec,inset -2px -4px 0 #0e4a63;color:#fff}
+
+.layout{flex:1;display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.5rem;padding:1.5rem;max-width:80rem;width:100%;margin:0 auto}
+nav.side{position:sticky;top:6.5rem;align-self:start;max-height:calc(100vh - 8rem);overflow-y:auto;padding:.9rem;background:rgba(0,0,0,.55);border:2px solid #000;box-shadow:inset 2px 2px 0 #3d5772,inset -2px -2px 0 #050b12}
+nav.side ul{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+nav.side .btn{font-size:.9rem}
+nav.side input{width:100%;padding:.45rem .6rem;margin-bottom:.8rem;background:#000;color:#e0e0e0;border:2px solid #a0a0a0;font:inherit;font-size:.9rem;border-radius:0}
+nav.side input:focus{border-color:#fff;outline:none}
+nav.side input::placeholder{color:#6f6f6f}
+
+main{min-width:0;padding:2rem 2.5rem 3rem;background:rgba(6,13,22,.86);border:2px solid #000;box-shadow:inset 2px 2px 0 #3d5772,inset -2px -2px 0 #050b12}
+h1{font-size:1.9rem;line-height:1.3;margin:0 0 1.2rem;color:#fff}
+h2{font-size:1.3rem;margin:2.4rem 0 .8rem;color:var(--aqua);text-shadow:2px 2px 0 #153f3f;padding-bottom:.35rem;border-bottom:2px solid #1f3a52}
+h3{font-size:1.05rem;margin:1.8rem 0 .6rem;color:var(--yellow);text-shadow:2px 2px 0 #3f3f15}
+h4{font-size:1rem;margin:1.4rem 0 .5rem}
+a{color:var(--link)}a:hover{color:#fff}
+p,ul,ol{margin:0 0 1.1rem}li{margin-bottom:.35rem}
+strong{color:#fff}
+code{font:inherit;font-size:.92em;background:#000;color:#f0f0f0;padding:.05em .35em;border:1px solid #333;overflow-wrap:anywhere}
+pre{tab-size:4;background:#000;padding:1rem 1.1rem;overflow-x:auto;line-height:1.55;margin:0 0 1.3rem;border:2px solid #373737;box-shadow:inset 2px 2px 0 #1a1a1a}
+pre code{border:0;padding:0;overflow-wrap:normal;font-size:.9em}
+.k{color:var(--k)}.s{color:var(--s)}.c{color:var(--c)}
+.table{overflow-x:auto;margin:0 0 1.3rem}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:.5rem .75rem;border:2px solid #000;vertical-align:top}
+th{background:#2b2b2b;color:#fff;text-shadow:2px 2px 0 #3f3f3f}
+td{background:rgba(255,255,255,.03)}
+
+footer{padding:1.2rem 1.5rem 2rem;text-align:center;color:var(--muted);font-size:.78rem;line-height:1.6}
+footer a{color:var(--muted)}
+
+@media(max-width:820px){
+  header{padding:.5rem .8rem}header .brand{font-size:1.2rem}header .brand img{width:40px;height:40px}
+  .layout{display:block;padding:.8rem}
+  nav.side{position:static;max-height:none;margin-bottom:.8rem}
+  nav.side{padding:.6rem}nav.side input{margin-bottom:.6rem}
+  nav.side ul{display:flex;overflow-x:auto;padding-bottom:.3rem}nav.side .btn{overflow:visible}
+  main{padding:1.4rem 1.1rem 2rem}
+  h1{font-size:1.5rem}
+}
 `;
 
 const SEARCH = `
 const box=document.getElementById("search");
-const links=[...document.querySelectorAll("nav li")];
+const links=[...document.querySelectorAll("nav.side li")];
 box.addEventListener("input",()=>{
   const q=box.value.trim().toLowerCase();
-  links.forEach(li=>{
-    const text=li.dataset.text;
-    li.hidden=q!==""&&!text.includes(q);
-  });
+  links.forEach(li=>{li.hidden=q!==""&&!li.dataset.text.includes(q);});
 });
 `;
 
 function page(title, current, pages, body) {
   const nav = pages.map((p) => {
     const here = p.name === current ? ' aria-current="page"' : "";
-    return `<li data-text="${escapeHtml(p.text)}"><a class="page" href="${p.name}.html"${here}>${p.title}</a></li>`;
+    return `<li data-text="${escapeHtml(p.text)}"><a class="btn" href="${p.name}.html"${here}>${p.title}</a></li>`;
   }).join("");
+  const links = SITE.links.map((l) => `<a class="btn" href="${l.href}">${l.label}</a>`).join("");
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} - GoCraft</title><style>${CSS}</style></head>
-<body><nav><a class="brand" href="index.html">GoCraft</a>
-<input id="search" type="search" placeholder="Search" aria-label="Search the docs"><ul>${nav}</ul></nav>
-<main>${body}</main><script>${SEARCH}</script></body></html>
+<title>${title} - ${SITE.name}</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preload" href="assets/monocraft.woff2" as="font" type="font/woff2" crossorigin>
+<style>${CSS}</style></head>
+<body>
+<header><a class="brand" href="index.html"><img src="assets/logo.png" alt="">${SITE.name}</a><div class="links">${links}</div></header>
+<div class="layout">
+<nav class="side" aria-label="Documentation"><input id="search" type="search" placeholder="Search..." aria-label="Search the docs"><ul>${nav}</ul></nav>
+<main>${body}</main>
+</div>
+<footer>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.<br>
+Font: <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a> (SIL Open Font License).</footer>
+<script>${SEARCH}</script></body></html>
 `;
 }
 
@@ -181,6 +250,7 @@ if (broken.length) {
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+cpSync(join(dirname(fileURLToPath(import.meta.url)), "assets"), join(outDir, "assets"), { recursive: true });
 for (const p of pages) {
   writeFileSync(join(outDir, p.name + ".html"), page(p.title, p.name, pages, render(p.markdown).html));
 }
